@@ -170,6 +170,8 @@ The preview system ([src/components/preview/PreviewFrame.tsx](src/components/pre
 
 ## Common Patterns
 
+**Code Style**: Use comments sparingly. Only comment complex code that isn't self-explanatory.
+
 **Creating Server Actions**: See [src/actions/](src/actions/) for examples. Export async functions marked with `'use server'`.
 
 **Adding UI Components**: This project uses shadcn/ui. Components are in [src/components/ui/](src/components/ui/). Config at [components.json](components.json).
