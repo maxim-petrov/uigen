@@ -28,8 +28,10 @@ npx prisma migrate dev  # Create and apply new migration
 
 ### Testing & Linting
 ```bash
-npm test               # Run all tests with Vitest
-npm run lint           # Run ESLint
+npm test                    # Run all tests with Vitest
+npm test -- file-system     # Run tests matching pattern (e.g., file-system)
+npm run lint                # Run ESLint
+npx prisma studio           # Open Prisma Studio to inspect database
 ```
 
 **Note**: Prisma client is generated to `src/generated/prisma/` (not the default `node_modules/.prisma`). Always run `npx prisma generate` after schema changes.
@@ -155,7 +157,6 @@ The preview system ([src/components/preview/PreviewFrame.tsx](src/components/pre
 
 ### Database workflows:
 - After schema changes: `npx prisma generate && npx prisma migrate dev`
-- To inspect DB: `npx prisma studio`
 - Migrations are in `prisma/migrations/`
 - SQLite DB is at `prisma/dev.db`
 
