@@ -99,11 +99,14 @@ The preview system ([src/components/preview/PreviewFrame.tsx](src/components/pre
 
 ### Database & Authentication
 
-**Schema** ([prisma/schema.prisma](prisma/schema.prisma)):
+**Schema**: Always reference [prisma/schema.prisma](prisma/schema.prisma) for the complete database structure.
+
+Key models:
 - `User`: Email/password authentication (bcrypt hashed)
 - `Project`: Belongs to User (or anonymous with `userId: null`)
   - `messages`: JSON array of chat messages
   - `data`: JSON serialized VirtualFileSystem
+  - Cascade delete: Projects are deleted when their User is deleted
 
 **Auth System** ([src/lib/auth.ts](src/lib/auth.ts)):
 - JWT-based sessions using `jose` library
