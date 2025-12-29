@@ -173,6 +173,8 @@ The preview system ([src/components/preview/PreviewFrame.tsx](src/components/pre
 
 **Code Style**: Use comments sparingly. Only comment complex code that isn't self-explanatory.
 
+**Git Commits**: Create a commit after each code change you make. Use simple commit messages without descriptions or co-authorship attribution.
+
 **Creating Server Actions**: See [src/actions/](src/actions/) for examples. Export async functions marked with `'use server'`.
 
 **Adding UI Components**: This project uses shadcn/ui. Components are in [src/components/ui/](src/components/ui/). Config at [components.json](components.json).
