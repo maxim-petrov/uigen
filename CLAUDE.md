@@ -153,7 +153,7 @@ Key models:
 - Preview refreshes on `refreshTrigger` change from context
 
 ### When testing:
-- Vitest is configured with `jsdom` environment
+- Vitest is configured in [vitest.config.mts](vitest.config.mts) with `jsdom` environment and TypeScript path resolution
 - Tests exist for chat components and file system utilities
 - Use `@testing-library/react` for component tests
 - Test files follow pattern: `__tests__/*.test.tsx`
