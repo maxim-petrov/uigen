@@ -14,7 +14,7 @@ vi.mock("jose", () => ({
   jwtVerify: vi.fn(),
 }));
 
-import { createSession, getSession } from "@/lib/auth";
+import { createSession, getSession, deleteSession } from "@/lib/auth";
 import { cookies } from "next/headers";
 import { SignJWT, jwtVerify } from "jose";
 
@@ -455,5 +455,80 @@ describe("getSession", () => {
     // Verify that jwtVerify was called with the token and secret (as Object)
     expect(mockJwtVerify).toHaveBeenCalledWith("valid-token", expect.any(Object));
     expect(mockJwtVerify).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("deleteSession", () => {
+  let mockCookieStore: {
+    set: ReturnType<typeof vi.fn>;
+    get: ReturnType<typeof vi.fn>;
+    delete: ReturnType<typeof vi.fn>;
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+
+    // Setup cookie store mock
+    mockCookieStore = {
+      set: vi.fn(),
+      get: vi.fn(),
+      delete: vi.fn(),
+    };
+    mockCookies.mockResolvedValue(mockCookieStore as any);
+  });
+
+  test("deletes the auth token cookie", async () => {
+    await deleteSession();
+
+    expect(mockCookieStore.delete).toHaveBeenCalledTimes(1);
+  });
+
+  test("deletes cookie with correct name", async () => {
+    await deleteSession();
+
+    expect(mockCookieStore.delete).toHaveBeenCalledWith("auth-token");
+  });
+
+  test("calls cookies() to get cookie store", async () => {
+    await deleteSession();
+
+    expect(mockCookies).toHaveBeenCalledTimes(1);
+  });
+
+  test("handles multiple sequential calls correctly", async () => {
+    await deleteSession();
+    await deleteSession();
+    await deleteSession();
+
+    expect(mockCookieStore.delete).toHaveBeenCalledTimes(3);
+    expect(mockCookieStore.delete).toHaveBeenNthCalledWith(1, "auth-token");
+    expect(mockCookieStore.delete).toHaveBeenNthCalledWith(2, "auth-token");
+    expect(mockCookieStore.delete).toHaveBeenNthCalledWith(3, "auth-token");
+  });
+
+  test("completes without errors", async () => {
+    await expect(deleteSession()).resolves.toBeUndefined();
+  });
+
+  test("does not call set or get on cookie store", async () => {
+    await deleteSession();
+
+    expect(mockCookieStore.set).not.toHaveBeenCalled();
+    expect(mockCookieStore.get).not.toHaveBeenCalled();
+  });
+
+  test("works correctly even if cookie does not exist", async () => {
+    mockCookieStore.delete.mockImplementation(() => {});
+
+    await expect(deleteSession()).resolves.toBeUndefined();
+    expect(mockCookieStore.delete).toHaveBeenCalledWith("auth-token");
+  });
+
+  test("handles cookie store delete errors gracefully", async () => {
+    mockCookieStore.delete.mockImplementation(() => {
+      throw new Error("Cookie deletion failed");
+    });
+
+    await expect(deleteSession()).rejects.toThrow("Cookie deletion failed");
   });
 });
