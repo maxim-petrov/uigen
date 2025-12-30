@@ -14,13 +14,14 @@ vi.mock("jose", () => ({
   jwtVerify: vi.fn(),
 }));
 
-import { createSession } from "@/lib/auth";
+import { createSession, getSession } from "@/lib/auth";
 import { cookies } from "next/headers";
-import { SignJWT } from "jose";
+import { SignJWT, jwtVerify } from "jose";
 
 // Get mocked functions
 const mockCookies = vi.mocked(cookies);
 const mockSignJWT = vi.mocked(SignJWT);
+const mockJwtVerify = vi.mocked(jwtVerify);
 
 describe("createSession", () => {
   let mockCookieStore: {
@@ -244,5 +245,215 @@ describe("createSession", () => {
       "admin@example.com",
       "user@test.org",
     ]);
+  });
+});
+
+describe("getSession", () => {
+  let mockCookieStore: {
+    set: ReturnType<typeof vi.fn>;
+    get: ReturnType<typeof vi.fn>;
+    delete: ReturnType<typeof vi.fn>;
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+
+    // Setup cookie store mock
+    mockCookieStore = {
+      set: vi.fn(),
+      get: vi.fn(),
+      delete: vi.fn(),
+    };
+    mockCookies.mockResolvedValue(mockCookieStore as any);
+  });
+
+  test("returns null when no auth token cookie exists", async () => {
+    mockCookieStore.get.mockReturnValue(undefined);
+
+    const result = await getSession();
+
+    expect(result).toBeNull();
+    expect(mockCookieStore.get).toHaveBeenCalledWith("auth-token");
+    expect(mockJwtVerify).not.toHaveBeenCalled();
+  });
+
+  test("returns null when auth token cookie has no value", async () => {
+    mockCookieStore.get.mockReturnValue({ name: "auth-token" });
+
+    const result = await getSession();
+
+    expect(result).toBeNull();
+    expect(mockJwtVerify).not.toHaveBeenCalled();
+  });
+
+  test("returns null when JWT verification fails", async () => {
+    mockCookieStore.get.mockReturnValue({ value: "invalid-token" });
+    mockJwtVerify.mockRejectedValue(new Error("Invalid token"));
+
+    const result = await getSession();
+
+    expect(result).toBeNull();
+    expect(mockJwtVerify).toHaveBeenCalledWith(
+      "invalid-token",
+      expect.any(Object)
+    );
+  });
+
+  test("returns null when JWT is expired", async () => {
+    mockCookieStore.get.mockReturnValue({ value: "expired-token" });
+    mockJwtVerify.mockRejectedValue(new Error("Token expired"));
+
+    const result = await getSession();
+
+    expect(result).toBeNull();
+  });
+
+  test("returns session payload when JWT verification succeeds", async () => {
+    const mockPayload = {
+      userId: "user-123",
+      email: "test@example.com",
+      expiresAt: new Date("2025-12-31"),
+    };
+
+    mockCookieStore.get.mockReturnValue({ value: "valid-token" });
+    mockJwtVerify.mockResolvedValue({
+      payload: mockPayload,
+      protectedHeader: { alg: "HS256" },
+    } as any);
+
+    const result = await getSession();
+
+    expect(result).toEqual(mockPayload);
+    expect(mockJwtVerify).toHaveBeenCalledWith(
+      "valid-token",
+      expect.any(Object)
+    );
+  });
+
+  test("returns session with correct userId", async () => {
+    const mockPayload = {
+      userId: "user-456",
+      email: "admin@example.com",
+      expiresAt: new Date("2025-12-31"),
+    };
+
+    mockCookieStore.get.mockReturnValue({ value: "valid-token" });
+    mockJwtVerify.mockResolvedValue({
+      payload: mockPayload,
+      protectedHeader: { alg: "HS256" },
+    } as any);
+
+    const result = await getSession();
+
+    expect(result?.userId).toBe("user-456");
+  });
+
+  test("returns session with correct email", async () => {
+    const mockPayload = {
+      userId: "user-789",
+      email: "user@test.org",
+      expiresAt: new Date("2025-12-31"),
+    };
+
+    mockCookieStore.get.mockReturnValue({ value: "valid-token" });
+    mockJwtVerify.mockResolvedValue({
+      payload: mockPayload,
+      protectedHeader: { alg: "HS256" },
+    } as any);
+
+    const result = await getSession();
+
+    expect(result?.email).toBe("user@test.org");
+  });
+
+  test("returns session with correct expiresAt date", async () => {
+    const expiresAt = new Date("2026-01-15T12:00:00Z");
+    const mockPayload = {
+      userId: "user-999",
+      email: "date@example.com",
+      expiresAt,
+    };
+
+    mockCookieStore.get.mockReturnValue({ value: "valid-token" });
+    mockJwtVerify.mockResolvedValue({
+      payload: mockPayload,
+      protectedHeader: { alg: "HS256" },
+    } as any);
+
+    const result = await getSession();
+
+    expect(result?.expiresAt).toEqual(expiresAt);
+  });
+
+  test("handles multiple sequential calls correctly", async () => {
+    const mockPayload1 = {
+      userId: "user-1",
+      email: "user1@example.com",
+      expiresAt: new Date("2025-12-31"),
+    };
+
+    const mockPayload2 = {
+      userId: "user-2",
+      email: "user2@example.com",
+      expiresAt: new Date("2026-01-01"),
+    };
+
+    // First call - valid token
+    mockCookieStore.get.mockReturnValueOnce({ value: "token-1" });
+    mockJwtVerify.mockResolvedValueOnce({
+      payload: mockPayload1,
+      protectedHeader: { alg: "HS256" },
+    } as any);
+
+    const result1 = await getSession();
+    expect(result1).toEqual(mockPayload1);
+
+    // Second call - different valid token
+    mockCookieStore.get.mockReturnValueOnce({ value: "token-2" });
+    mockJwtVerify.mockResolvedValueOnce({
+      payload: mockPayload2,
+      protectedHeader: { alg: "HS256" },
+    } as any);
+
+    const result2 = await getSession();
+    expect(result2).toEqual(mockPayload2);
+  });
+
+  test("handles JWT verification with malformed token gracefully", async () => {
+    mockCookieStore.get.mockReturnValue({ value: "malformed.token.here" });
+    mockJwtVerify.mockRejectedValue(new Error("Malformed JWT"));
+
+    const result = await getSession();
+
+    expect(result).toBeNull();
+  });
+
+  test("handles JWT verification with signature mismatch", async () => {
+    mockCookieStore.get.mockReturnValue({ value: "tampered-token" });
+    mockJwtVerify.mockRejectedValue(new Error("Signature verification failed"));
+
+    const result = await getSession();
+
+    expect(result).toBeNull();
+  });
+
+  test("uses JWT secret for verification", async () => {
+    const mockPayload = {
+      userId: "user-123",
+      email: "test@example.com",
+      expiresAt: new Date("2025-12-31"),
+    };
+
+    mockCookieStore.get.mockReturnValue({ value: "valid-token" });
+    mockJwtVerify.mockResolvedValue({
+      payload: mockPayload,
+      protectedHeader: { alg: "HS256" },
+    } as any);
+
+    await getSession();
+
+    // Verify that jwtVerify was called with the token and secret (as Object)
+    expect(mockJwtVerify).toHaveBeenCalledWith("valid-token", expect.any(Object));
+    expect(mockJwtVerify).toHaveBeenCalledTimes(1);
   });
 });
